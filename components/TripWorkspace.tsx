@@ -64,6 +64,10 @@ export default function TripWorkspace({ tripId }: { tripId: string | number }) {
   const id = String(tripId)
   const [trip, setTrip] = useState<Trip | null>(null)
   const [notes, setNotes] = useState<Note[]>([])
+  const [isEditingName, setIsEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState("")
+  const [isSavingName, setIsSavingName] = useState(false)
+  const [nameError, setNameError] = useState("")
   const [destinations, setDestinations] = useState<Destination[]>([])
   const [collaborators, setCollaborators] = useState<Collaborator[]>([])
   const [newNote, setNewNote] = useState("")
@@ -139,6 +143,40 @@ export default function TripWorkspace({ tripId }: { tripId: string | number }) {
     }
 
     setDestinations(current => [...current, destination])
+  }
+
+  async function saveTripName() {
+    const nextName = nameDraft.trim()
+    setIsSavingName(true)
+    setNameError("")
+
+    if (!trip || !nextName || isSavingName) {
+      setNameDraft(trip?.name ?? "")
+      setIsEditingName(false)
+      return
+    }
+    try {
+      const response = await fetch("/api/trips", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id : trip.id, name: nextName,
+         }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Could not update trip name")
+      }
+
+      setTrip(current => current ? { ...current, name: nextName } : current,
+      )
+      setIsEditingName(false)
+    } catch (error) {
+      setNameError(error instanceof Error ? error.message : "Could not update trip name",)
+    } finally{
+      setIsSavingName(false)
+    }
   }
 
   async function deleteDestination(destination: Destination) {
@@ -249,7 +287,45 @@ export default function TripWorkspace({ tripId }: { tripId: string | number }) {
             <p className="text-sm font-semibold uppercase tracking-wide text-cyan-700">
               {trip?.destination ?? "Trip workspace"}
             </p>
-            <h1 className="mt-2 text-4xl font-bold tracking-tight">{trip?.name ?? (isLoading ? "Loading..." : "Trip")}</h1>
+            {isEditingName ? (
+              <input
+                aria-label="Trip name"
+                autoFocus
+                className="mt-2 w-full border-b-2 border-cyan-600 bg-transparent text-4xl font-bold outline-none"
+                disabled={isSavingName}
+                onBlur = {() => void saveTripName()}
+                onChange={event => setNameDraft(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur()
+                  }
+                  if (event.key === "Escape") {
+                    setNameDraft(trip?.name ?? "")
+                    setIsEditingName(false)
+                    setNameError("")
+                  }
+                }}
+                value={nameDraft}
+              />
+            ) : (
+              <h1 className="mt-2 text-4xl font-bold">
+                <button
+                  className = "text-left hover:text-cyan-700"
+                  onClick={() => {
+                    setNameDraft(trip?.name ?? "")
+                    setIsEditingName(true)
+                }}
+                title = "Rename trip"
+                type = "button"
+          >
+                  {trip?.name ?? (isLoading ? "Loading..." : "Trip")}
+                </button>
+              </h1>
+            )}
+            {nameError && (
+              <p className="mt-2 text-sm font-medium text-red-600">{nameError}</p>
+            )}
+            
             <p className="mt-2 text-slate-600">
               {trip?.date ? formatTripDate(trip.date) : "Date not set"}
             </p>

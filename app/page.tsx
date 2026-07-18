@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import AuthMenu from "@/components/AuthMenu"
 import CreateTripDialog, { CreatedTrip } from "@/components/CreateTripDialog"
+import HomeTripChat, { TripDraft } from "@/components/HomeTripChat"
 import TripWorkspace from "@/components/TripWorkspace"
 
 type Trip = {
@@ -82,33 +83,59 @@ export default function Home() {
     setIsCreateOpen(false)
   }
 
+  function openBlankTripDialog() {
+    setIsCreateOpen(true)
+  }
+
+  async function createTripFromIdea(idea: TripDraft) {
+    const response = await fetch("/api/trips", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Untitled trip",
+        destination: idea.destination,
+        date: idea.date,
+        pinDestination: true,
+        destinationDescription: idea.summary,
+      }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error ?? "Could not start this trip.")
+
+    addCreatedTrip(data)
+  }
+
   return (
-    <main className="grid h-screen min-w-[1100px] grid-cols-[280px_minmax(0,1fr)] overflow-hidden bg-white text-[#37352f] dark:bg-[#191919] dark:text-[#d4d4d4]">
-      <aside className="flex min-h-0 flex-col border-r border-black/[0.06] bg-[#fbfbfa] dark:border-white/[0.08] dark:bg-[#202020]">
-        <header className="border-b border-black/[0.06] px-4 py-4 dark:border-white/[0.08]">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9b9a97] dark:text-[#6f6e69]">
-            GroupTrip
-          </p>
-          <div className="mt-1.5 flex items-end justify-between gap-3">
-            <div>
-              <h1 className="text-[15px] font-semibold text-[#37352f] dark:text-[#e9e9e7]">Your plans</h1>
-              <p className="mt-0.5 text-[12px] text-[#9b9a97] dark:text-[#6f6e69]">
-                {isLoading ? "Loading trips..." : `${trips.length} ${trips.length === 1 ? "trip" : "trips"}`}
-              </p>
-            </div>
+    <main className="grid h-screen min-w-[1100px] grid-cols-[270px_minmax(0,1fr)] overflow-hidden bg-[#191919] text-[#d4d4d4]">
+      <aside className="flex min-h-0 flex-col border-r border-white/[0.08] bg-[#202020]">
+        <header className="border-b border-white/[0.08] px-3 py-3">
+          <AuthMenu />
+
+          <div className="mt-4 flex items-center gap-1.5">
+            <button className="rounded-full bg-white/[0.09] px-3 py-1.5 text-[13px] font-semibold text-[#e9e9e7]" type="button">
+              Home
+            </button>
+            <button className="grid h-8 w-8 place-items-center rounded-[4px] text-[#9b9a97] hover:bg-white/[0.06]" type="button">
+              ?
+            </button>
+            <button className="grid h-8 w-8 place-items-center rounded-[4px] text-[#9b9a97] hover:bg-white/[0.06]" onClick={openBlankTripDialog} type="button">
+              +
+            </button>
           </div>
-          <div className="mt-3">
-            <AuthMenu />
+
+          <div className="mt-5 px-1">
+            <p className="text-[12px] font-medium text-[#9b9a97]">Your plans</p>
+            <p className="mt-1 text-[12px] text-[#6f6e69]">
+              {isLoading ? "Loading trips..." : `${trips.length} ${trips.length === 1 ? "trip" : "trips"}`}
+            </p>
           </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
           {!isLoading && trips.length === 0 ? (
-            <div className="m-2 rounded-[3px] border border-dashed border-black/[0.1] p-4 text-center dark:border-white/[0.12]">
-              <p className="text-[13px] font-medium text-[#37352f] dark:text-[#e9e9e7]">No trips yet</p>
-              <p className="mt-1 text-[12px] leading-5 text-[#9b9a97] dark:text-[#6f6e69]">
-                Create a trip to start building an itinerary.
-              </p>
+            <div className="m-2 rounded-[4px] p-3 text-left">
+              <p className="text-[13px] font-medium text-[#e9e9e7]">No trips yet</p>
+              <p className="mt-1 text-[12px] leading-5 text-[#9b9a97]">Ask the planner to draft a first trip.</p>
             </div>
           ) : (
             trips.map(trip => {
@@ -117,10 +144,8 @@ export default function Home() {
 
               return (
                 <article
-                  className={`mb-0.5 rounded-[3px] transition-colors ${
-                    isSelected
-                      ? "bg-black/[0.06] dark:bg-white/[0.08]"
-                      : "hover:bg-black/[0.04] dark:hover:bg-white/[0.05]"
+                  className={`group mb-0.5 rounded-[4px] transition-colors ${
+                    isSelected ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"
                   }`}
                   key={trip.id}
                 >
@@ -134,23 +159,19 @@ export default function Home() {
                       }}
                       type="button"
                     >
-                      <p className="truncate text-[13px] font-medium text-[#37352f] dark:text-[#e9e9e7]">
-                        {trip.name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[12px] text-[#6f6e69] dark:text-[#9b9a97]">
-                        {trip.destination}
-                      </p>
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#9b9a97] dark:text-[#6f6e69]">
+                      <p className="truncate text-[13px] font-medium text-[#e9e9e7]">{trip.name}</p>
+                      <p className="mt-0.5 truncate text-[12px] text-[#9b9a97]">{trip.destination}</p>
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#6f6e69]">
                         <span>{formatTripDate(trip.date)}</span>
-                        <span aria-hidden="true">·</span>
+                        <span aria-hidden="true">|</span>
                         <span>{trip.destinations.length} places</span>
                       </div>
                       {trip.destinations.length > 0 && (
-                        <p className="mt-1.5 truncate text-[11px] text-[#9b9a97] dark:text-[#6f6e69]">
+                        <p className="mt-1.5 truncate text-[11px] text-[#6f6e69]">
                           {trip.destinations
                             .slice(0, 2)
                             .map(destination => destination.name)
-                            .join(" · ")}
+                            .join(" | ")}
                         </p>
                       )}
                     </button>
@@ -158,9 +179,7 @@ export default function Home() {
                     {!isConfirming && (
                       <button
                         aria-label={`Delete ${trip.name}`}
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded-[3px] text-[15px] text-[#9b9a97] opacity-0 transition-opacity 
-                          hover:bg-red-500/10 hover:text-red-600 group-hover:opacity-100 focus-visible:opacity-100 dark:text-[#6f6e69] 
-                          dark:hover:text-red-400"
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded-[3px] text-[15px] text-[#6f6e69] opacity-0 transition-opacity hover:bg-red-500/10 hover:text-red-300 group-hover:opacity-100 focus-visible:opacity-100"
                         onClick={() => {
                           setConfirmId(trip.id)
                           setDeleteError("")
@@ -174,13 +193,9 @@ export default function Home() {
                   </div>
 
                   {isConfirming && (
-                    <div className="mx-2 mb-2 rounded-[3px] border border-red-500/15 bg-red-500/[0.06] px-3 py-2.5 dark:border-red-400/20 dark:bg-red-400/[0.08]">
-                      <p className="text-[12px] font-medium text-red-700 dark:text-red-300">
-                        Delete this trip and its itinerary?
-                      </p>
-                      {deleteError && (
-                        <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">{deleteError}</p>
-                      )}
+                    <div className="mx-2 mb-2 rounded-[3px] border border-red-400/20 bg-red-400/[0.08] px-3 py-2.5">
+                      <p className="text-[12px] font-medium text-red-300">Delete this trip and its itinerary?</p>
+                      {deleteError && <p className="mt-1 text-[11px] text-red-400">{deleteError}</p>}
                       <div className="mt-2 flex gap-1.5">
                         <button
                           className="rounded-[3px] bg-red-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-red-700"
@@ -190,8 +205,7 @@ export default function Home() {
                           Delete
                         </button>
                         <button
-                          className="rounded-[3px] border border-black/10 bg-white px-2.5 py-1 text-[11px] font-medium text-[#37352f] 
-                            hover:bg-black/[0.03] dark:border-white/10 dark:bg-transparent dark:text-[#e9e9e7] dark:hover:bg-white/[0.05]"
+                          className="rounded-[3px] border border-white/10 px-2.5 py-1 text-[11px] font-medium text-[#e9e9e7] hover:bg-white/[0.05]"
                           onClick={() => {
                             setConfirmId(null)
                             setDeleteError("")
@@ -209,48 +223,37 @@ export default function Home() {
           )}
         </div>
 
-        <footer className="border-t border-black/[0.06] p-3 dark:border-white/[0.08]">
+        <footer className="border-t border-white/[0.08] p-3">
           <button
-            className="w-full rounded-[3px] border border-black/10 bg-transparent px-3 py-2 text-[13px] font-medium text-[#37352f]
-             transition-colors hover:bg-black/[0.04] dark:border-white/10 dark:text-[#e9e9e7] dark:hover:bg-white/[0.06]"
-            onClick={() => setIsCreateOpen(true)}
+            className="w-full rounded-full bg-white/[0.08] px-3 py-2 text-[13px] font-medium text-[#e9e9e7] transition-colors hover:bg-white/[0.12]"
+            onClick={openBlankTripDialog}
             type="button"
           >
-            + New trip
+            New trip
           </button>
         </footer>
       </aside>
 
-      <section className="min-w-0 overflow-y-auto bg-white dark:bg-[#191919]">
+      <section className="min-w-0 overflow-y-auto bg-[#191919]">
         {isLoading ? (
-          <div className="grid h-full place-items-center text-[13px] text-[#9b9a97] dark:text-[#6f6e69]">
-            Loading workspace...
-          </div>
+          <div className="grid h-full place-items-center text-[13px] text-[#9b9a97]">Loading workspace...</div>
         ) : selectedTrip ? (
           <TripWorkspace key={selectedTrip.id} tripId={selectedTrip.id} />
         ) : (
-          <div className="grid h-full place-items-center px-8 text-center">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9b9a97] dark:text-[#6f6e69]">
-                No trip selected
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold text-[#37352f] dark:text-[#e9e9e7]">
-                Create a trip to begin planning
-              </h2>
-              <button
-                className="mt-4 rounded-[3px] border border-black/10 bg-transparent px-4 py-2 text-[13px] font-medium text-[#37352f] 
-                  transition-colors hover:bg-black/[0.04] dark:border-white/10 dark:text-[#e9e9e7] dark:hover:bg-white/[0.06]"
-                onClick={() => setIsCreateOpen(true)}
-                type="button"
-              >
-                + New trip
-              </button>
-            </div>
-          </div>
+          <HomeTripChat
+            onUseIdea={createTripFromIdea}
+          />
         )}
       </section>
 
-      {isCreateOpen && <CreateTripDialog onClose={() => setIsCreateOpen(false)} onCreated={addCreatedTrip} />}
+      {isCreateOpen && (
+        <CreateTripDialog
+          onClose={() => {
+            setIsCreateOpen(false)
+          }}
+          onCreated={addCreatedTrip}
+        />
+      )}
     </main>
   )
 }

@@ -33,6 +33,12 @@ export type WikimediaPlaceDetails = {
   referenceText: string
 }
 
+export type WikimediaPlacePhoto = {
+  imageUrl: string
+  attribution: string
+  sourceUrl: string
+}
+
 function plainText(value = "") {
   return value
     .replace(/<[^>]*>/g, " ")
@@ -86,6 +92,47 @@ async function fetchJson(url: URL) {
   return (await response.json()) as WikimediaResponse
 }
 
+function imageAttribution(imageInfo: WikimediaImageInfo) {
+  const artist = plainText(imageInfo.extmetadata?.Artist?.value)
+  const license = plainText(imageInfo.extmetadata?.LicenseShortName?.value)
+  return [artist, license].filter(Boolean).join(" - ") || "Wikimedia Commons"
+}
+
+export async function findWikimediaPlacePhotos(destination: string) {
+  const imageUrl = new URL("https://commons.wikimedia.org/w/api.php")
+  imageUrl.search = new URLSearchParams({
+    action: "query",
+    generator: "search",
+    gsrsearch: destination,
+    gsrnamespace: "6",
+    gsrlimit: "15",
+    prop: "imageinfo",
+    iiprop: "url|extmetadata",
+    iiurlwidth: "1200",
+    format: "json",
+    origin: "*",
+  }).toString()
+
+  const imageData = await fetchJson(imageUrl)
+  const excludedTitleWords = /\b(flag|map|logo|icon|seal|coat of arms|locator|diagram)\b/i
+
+  return Object.values(imageData?.query?.pages ?? {})
+    .sort((first, second) => (first.index ?? 99) - (second.index ?? 99))
+    .filter(page => {
+      const title = page.title ?? ""
+      return !excludedTitleWords.test(title) && /\.(jpe?g|png|webp)$/i.test(title) && page.imageinfo?.[0]?.thumburl
+    })
+    .slice(0, 3)
+    .map(page => {
+      const info = page.imageinfo![0]
+      return {
+        imageUrl: info.thumburl!,
+        attribution: imageAttribution(info),
+        sourceUrl: info.descriptionurl ?? "https://commons.wikimedia.org/",
+      } satisfies WikimediaPlacePhoto
+    })
+}
+
 export async function findWikimediaPlaceDetails(name: string, tripDestination: string) {
   const query = `${name} ${tripDestination}`
   const imageUrl = new URL("https://commons.wikimedia.org/w/api.php")
@@ -126,9 +173,7 @@ export async function findWikimediaPlaceDetails(name: string, tripDestination: s
   )
   const imageInfo = matchingImagePage?.imageinfo?.[0]
   const metadata = imageInfo?.extmetadata
-  const artist = plainText(metadata?.Artist?.value)
-  const license = plainText(metadata?.LicenseShortName?.value)
-  const attribution = [artist, license].filter(Boolean).join(" - ") || "Wikimedia Commons"
+  const attribution = imageInfo ? imageAttribution(imageInfo) : "Wikimedia Commons"
 
   const article = Object.values(articleData?.query?.pages ?? {}).find(
     page => page.title && relevanceScore(page.title, name, tripDestination) > 0,

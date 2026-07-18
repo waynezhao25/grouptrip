@@ -11,14 +11,19 @@ export type CreatedTrip = {
 }
 
 type Props = {
+  initialDraft?: {
+    name: string
+    destination: string
+    date: string
+  } | null
   onClose: () => void
   onCreated: (trip: CreatedTrip) => void
 }
 
-export default function CreateTripDialog({ onClose, onCreated }: Props) {
-  const [name, setName] = useState("")
-  const [destination, setDestination] = useState("")
-  const [date, setDate] = useState("")
+export default function CreateTripDialog({ initialDraft, onClose, onCreated }: Props) {
+  const [name, setName] = useState(initialDraft?.name ?? "")
+  const [destination, setDestination] = useState(initialDraft?.destination ?? "")
+  const [date, setDate] = useState(initialDraft?.date ?? "")
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState("")
 
@@ -55,7 +60,7 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6">
       <button
         aria-label="Close create trip dialog"
         className="absolute inset-0 cursor-default"
@@ -66,19 +71,19 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
       <section
         aria-labelledby="create-trip-title"
         aria-modal="true"
-        className="relative z-10 w-full max-w-md rounded-lg border border-slate-200 bg-white shadow-2xl"
+        className="relative z-10 w-full max-w-md rounded-lg border border-white/10 bg-[#202020] text-[#e9e9e7] shadow-2xl"
         role="dialog"
       >
-        <div className="flex items-start justify-between border-b border-slate-200 p-5">
+        <div className="flex items-start justify-between border-b border-white/10 p-5">
           <div>
-            <p className="text-xs font-bold uppercase text-cyan-700">New plan</p>
+            <p className="text-xs font-bold uppercase text-[#9b9a97]">New plan</p>
             <h2 className="mt-1 text-xl font-bold" id="create-trip-title">
               Create a trip
             </h2>
           </div>
           <button
             aria-label="Close create trip dialog"
-            className="grid h-9 w-9 place-items-center rounded-md border border-slate-200 text-2xl leading-none text-slate-500 hover:border-slate-400 hover:text-slate-950"
+            className="grid h-9 w-9 place-items-center rounded-md border border-white/10 text-2xl leading-none text-[#9b9a97] hover:bg-white/[0.06] hover:text-[#e9e9e7]"
             disabled={isSaving}
             onClick={onClose}
             type="button"
@@ -89,10 +94,10 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
 
         <form className="grid gap-4 p-5" onSubmit={createTrip}>
           <label>
-            <span className="mb-1 block text-sm font-semibold text-slate-700">Trip name</span>
+            <span className="mb-1 block text-sm font-semibold text-[#c9c9c7]">Trip name</span>
             <input
               autoFocus
-              className="w-full rounded-md border border-slate-300 p-3 outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+              className="w-full rounded-md border border-white/10 bg-[#191919] p-3 text-[#e9e9e7] outline-none placeholder:text-[#6f6e69] focus:border-[#2383e2]"
               onChange={event => setName(event.target.value)}
               placeholder="Summer in Lisbon"
               value={name}
@@ -100,9 +105,9 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
           </label>
 
           <label>
-            <span className="mb-1 block text-sm font-semibold text-slate-700">Destination</span>
+            <span className="mb-1 block text-sm font-semibold text-[#c9c9c7]">Destination</span>
             <input
-              className="w-full rounded-md border border-slate-300 p-3 outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+              className="w-full rounded-md border border-white/10 bg-[#191919] p-3 text-[#e9e9e7] outline-none placeholder:text-[#6f6e69] focus:border-[#2383e2]"
               onChange={event => setDestination(event.target.value)}
               placeholder="Lisbon, Portugal"
               value={destination}
@@ -110,9 +115,9 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
           </label>
 
           <label>
-            <span className="mb-1 block text-sm font-semibold text-slate-700">Start date</span>
+            <span className="mb-1 block text-sm font-semibold text-[#c9c9c7]">Start date</span>
             <input
-              className="w-full rounded-md border border-slate-300 p-3 outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+              className="w-full rounded-md border border-white/10 bg-[#191919] p-3 text-[#e9e9e7] outline-none focus:border-[#2383e2]"
               onChange={event => setDate(event.target.value)}
               type="date"
               value={date}
@@ -121,9 +126,9 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
 
           {error && <p className="rounded-md bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
 
-          <div className="mt-1 flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <div className="mt-1 flex justify-end gap-2 border-t border-white/10 pt-4">
             <button
-              className="rounded-md border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-slate-500"
+              className="rounded-md border border-white/10 px-4 py-2.5 text-sm font-semibold text-[#c9c9c7] hover:bg-white/[0.06]"
               disabled={isSaving}
               onClick={onClose}
               type="button"
@@ -131,7 +136,7 @@ export default function CreateTripDialog({ onClose, onCreated }: Props) {
               Cancel
             </button>
             <button
-              className="rounded-md bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="rounded-md bg-[#2383e2] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0072d4] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-[#6f6e69]"
               disabled={!name.trim() || !destination.trim() || !date || isSaving}
               type="submit"
             >

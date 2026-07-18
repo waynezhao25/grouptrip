@@ -1,6 +1,8 @@
 import sql from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import { ensureTripsUserColumn } from "@/lib/trips"
+import { ensureDestinationFields } from "@/lib/destinations"
+import { GeocodeError, geocodeLocation } from "@/lib/geocode"
 import { NextResponse } from "next/server"
 
 export async function GET(request: Request) {
@@ -47,13 +49,57 @@ export async function POST(request: Request) {
   if (response) return response
 
   const body = await request.json()
-  const { name, destination, date } = body
+  const name = typeof body.name === "string" ? body.name.trim() : ""
+  const destination = typeof body.destination === "string" ? body.destination.trim() : ""
+  const date = typeof body.date === "string" ? body.date : ""
+  const pinDestination = body.pinDestination === true
+  const destinationDescription = typeof body.destinationDescription === "string"
+    ? body.destinationDescription.trim()
+    : ""
 
-  if(!name || !destination || !date) {
+  if (!name || !destination || !date) {
     return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
   }
 
   await ensureTripsUserColumn()
+
+  if (pinDestination) {
+    try {
+      const location = await geocodeLocation(destination)
+      await ensureDestinationFields()
+
+      const created = await sql.begin(async transaction => {
+        const [trip] = await transaction`
+          INSERT INTO trips (name, destination, date, user_id)
+          VALUES (${name}, ${destination}, ${date}, ${user.id})
+          RETURNING *
+        `
+        const [firstDestination] = await transaction`
+          INSERT INTO destinations (trip_id, name, longitude, latitude, description, position)
+          VALUES (
+            ${trip.id},
+            ${destination},
+            ${location.longitude},
+            ${location.latitude},
+            ${destinationDescription || null},
+            1
+          )
+          RETURNING id, name
+        `
+
+        return { ...trip, destinations: [firstDestination] }
+      })
+
+      return NextResponse.json(created)
+    } catch (error) {
+      if (error instanceof GeocodeError) {
+        return NextResponse.json({ error: error.message }, { status: error.status })
+      }
+
+      console.error("Suggested trip creation error", error)
+      return NextResponse.json({ error: "Could not create this suggested trip." }, { status: 500 })
+    }
+  }
 
   const [trip] = await sql`
     INSERT INTO trips (name, destination, date, user_id)
@@ -61,6 +107,37 @@ export async function POST(request: Request) {
     RETURNING *
   `
   return NextResponse.json(trip)
+}
+
+export async function PATCH(request: Request) {
+  const { user, response } = await requireUser()
+  if (response) return response
+
+  const body = await request.json()
+  const id = body.id
+  const name = typeof body.name === "string" ? body.name.trim() : ""
+
+  if (!id || !name){
+    return NextResponse.json({ error: "Trip ID and Name are required" }, { status: 400 })
+  }
+
+  await ensureTripsUserColumn()
+
+  const [updatedTrip] = await sql`
+    UPDATE trips
+    SET name = ${name}
+    WHERE id = ${id} AND user_id = ${user.id}
+    RETURNING *
+  `
+
+  if (!updatedTrip) {
+    return NextResponse.json(
+      { error: "Trip is not found"},
+      { status: 404},
+    )
+  }
+
+  return NextResponse.json(updatedTrip)
 }
 
 export async function DELETE(request: Request) {
